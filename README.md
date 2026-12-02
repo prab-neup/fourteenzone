@@ -10,8 +10,20 @@ manage the service catalogue and move bookings through their lifecycle.
 | **Auth** | JWT access + refresh tokens, bcrypt password hashing, role-based access control (CUSTOMER / ADMIN) |
 | **Ops** | Docker + Docker Compose, GitHub Actions CI (lint, tests, build), Pytest against real PostgreSQL |
 
-- Live demo: _add URL after deploying_ · API docs: _add URL_/docs
-- Demo video: _add link_
+## Live demo
+
+| | URL |
+|---|---|
+| **Frontend** | https://fourteenzone.vercel.app |
+| **API docs (Swagger)** | https://fourteenzone.onrender.com/docs |
+| **Health check** | https://fourteenzone.onrender.com/health |
+| **Demo video** | _add link_ |
+
+Log in with the [demo credentials](#demo-credentials) below.
+
+> The backend runs on Render's free tier, which sleeps after 15 minutes without traffic. **The first request may
+> take up to a minute** while it wakes up. If the app says it can't reach the server, open the health check link
+> once, wait for `{"status":"ok"}`, then reload.
 
 ---
 
@@ -280,19 +292,50 @@ status changed, failed login). All configuration comes from environment variable
 
 ## Deployment
 
-The images are deployable anywhere that runs containers. One straightforward setup:
+The live demo runs on free tiers:
 
-**Backend on Render (or Railway)**
-1. Create a PostgreSQL instance (and optionally Redis / Key Value).
-2. Create a Web Service from `backend/` using its Dockerfile.
-3. Set the environment variables: `ENVIRONMENT=production`, `DATABASE_URL` (the provider's `postgres://…` URL works
-   as-is), `REDIS_URL`, a random `JWT_SECRET_KEY` (≥ 32 chars), `CORS_ORIGINS=https://<your-frontend-domain>`,
-   `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, and optionally `SEED_DEMO_DATA=true`.
-4. The container runs migrations and seeding on start and listens on `$PORT`.
+```mermaid
+flowchart LR
+    U[Browser] --> V[Vercel<br/>Next.js frontend<br/>fourteenzone.vercel.app]
+    U -- "API calls (CORS)" --> R[Render<br/>FastAPI Docker container<br/>fourteenzone.onrender.com]
+    R --> N[(Neon<br/>serverless PostgreSQL)]
+    R -.-> C[(Redis<br/>optional cache)]
+```
 
-**Frontend on Vercel**
-1. Import the repo and set the root directory to `frontend/`.
-2. Set `NEXT_PUBLIC_API_URL=https://<your-backend-domain>` and deploy.
+| Part | Platform | Why |
+|---|---|---|
+| Database | **Neon** (PostgreSQL) | Free tier doesn't expire (Render's free Postgres is deleted after 30 days); supports the `btree_gist` extension the booking constraint needs |
+| Backend | **Render** web service, built from `backend/Dockerfile` | Same image as local Docker; runs migrations + seed on start |
+| Frontend | **Vercel** | Native Next.js hosting |
+
+**Database (Neon)**
+1. Create a project in the same region as the backend.
+2. Copy the **direct** connection string (connection pooling off), which is used as `DATABASE_URL`.
+   No manual setup is needed: the backend runs the migrations on startup.
+
+**Backend (Render)**
+1. New **Web Service** from the repo, language **Docker**, root directory `backend`, health check path `/health`.
+2. Environment variables:
+
+   | Variable | Value |
+   |---|---|
+   | `ENVIRONMENT` | `production` (refuses to start without a strong `JWT_SECRET_KEY`) |
+   | `DATABASE_URL` | Neon connection string (`postgresql://…?sslmode=require` works as-is) |
+   | `JWT_SECRET_KEY` | random, ≥ 32 chars: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `CORS_ORIGINS` | `https://fourteenzone.vercel.app` (exact origin, no trailing slash) |
+   | `REDIS_URL` | optional (e.g. Upstash `rediss://…`); leave empty to disable caching |
+   | `BUSINESS_TIMEZONE` | e.g. `Asia/Kathmandu` |
+   | `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, `SEED_DEMO_DATA` | admin account and demo data |
+   | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `5` / `5` to stay within the free database's connection limit |
+
+3. On start the container runs `alembic upgrade head`, then the seed script, then listens on Render's `$PORT`.
+
+**Frontend (Vercel)**
+1. Import the repo, root directory `frontend`.
+2. Set `NEXT_PUBLIC_API_URL=https://fourteenzone.onrender.com`. It's inlined at build time, so redeploy after
+   changing it.
+
+Secrets live only in the platforms' environment settings; nothing secret is committed to the repository.
 
 ## Screenshots
 
