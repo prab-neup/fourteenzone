@@ -17,7 +17,7 @@ manage the service catalogue and move bookings through their lifecycle.
 | **Frontend** | https://fourteenzone.vercel.app |
 | **API docs (Swagger)** | https://fourteenzone.onrender.com/docs |
 | **Health check** | https://fourteenzone.onrender.com/health |
-| **Demo video** | _add link_ |
+| **Demo video** | https://drive.google.com/file/d/1oxmCg3Eb1C15sHwRJ9PMCJdoszWEolhB/view?usp=sharing |
 
 Log in with the [demo credentials](#demo-credentials) below.
 
